@@ -7,7 +7,7 @@ const config = {
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
-  charset: 'utf8mb4' // necesario para guardar emojis
+  charset: 'utf8mb4'
 };
 const database = process.env.DB_NAME || 'redrefugios';
 
