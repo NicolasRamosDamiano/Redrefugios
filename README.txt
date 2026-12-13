@@ -44,7 +44,6 @@ QUE HACE CADA ARCHIVO
 
 - main.js: inicia la aplicación, navega entre vistas y sincroniza datos entre pestañas.
 - data.js: contiene categorías, datos de prueba y estado compartido.
-- storage.js: guarda y recupera datos usando localStorage.
 - helpers.js: reúne funciones generales, cálculos y geolocalización.
 - auth.js: gestiona registro, inicio de sesión y cuentas demo.
 - shelters.js: muestra el listado, tarjetas, detalle y ubicación.
