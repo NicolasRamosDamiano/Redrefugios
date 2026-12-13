@@ -24,6 +24,13 @@ async function main() {
     await conn.query(`USE \`${database}\``);
     await conn.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 
+    // Migra bases existentes sin borrar refugios ni inventarios.
+    const locationColumn = await conn.query("SHOW COLUMNS FROM shelters LIKE 'location_verified'");
+    if (!locationColumn.length) {
+      await conn.query('ALTER TABLE shelters ADD COLUMN location_verified TINYINT(1) NOT NULL DEFAULT 0');
+    }
+    // Los registros antiguos y de demostración no se consideran ubicaciones verificadas.
+
     const [{ total }] = await conn.query('SELECT COUNT(*) AS total FROM shelters');
     if (Number(total) > 0) {
       console.log('La base ya tenía datos: no se cambió nada.');
@@ -31,8 +38,8 @@ async function main() {
     }
 
     for (const [id, name, address, lat, lng, distance, foods] of SHELTERS) {
-      await conn.query('INSERT INTO shelters VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [id, name, address, lat, lng, distance, Date.now()]);
+      await conn.query('INSERT INTO shelters (id, name, address, lat, lng, distance, last_update, location_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, name, address, lat, lng, distance, Date.now(), 0]);
       for (let i = 0; i < KEYS.length; i++) {
         await conn.query('INSERT INTO foods (shelter_id, food_key, current_qty, capacity) VALUES (?, ?, ?, ?)',
           [id, KEYS[i], foods[i][0], foods[i][1]]);

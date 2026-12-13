@@ -1,8 +1,9 @@
 // Panel del refugio: edición de datos, cantidades y capacidades.
 import { api, refresh } from './storage.js';
+import { getCurrentCoordinates } from './location.js';
 import {
   $, $$, esc, currentUser, getShelter, pctOf, overallPct, fillClass, statusOf,
-  needClass, faceOf, distanceToShelter, foodInfo
+  needClass, faceOf, foodInfo
 } from './helpers.js';
 import { getPendingRequests, acceptDonationRequest, rejectDonationRequest } from './donations.js';
 
@@ -28,7 +29,6 @@ export function renderDashboard(app) {
     if (!s) return go({ name: 'auth' });
     var p = overallPct(s);
     var st = statusOf(p);
-    var distKm = distanceToShelter(s);
     var pendingRequests = getPendingRequests(state, s.id);
     var requestsHTML = pendingRequests.length
       ? pendingRequests.map(function(request) {
@@ -95,7 +95,7 @@ export function renderDashboard(app) {
       '<section class="hero">' +
         '<span class="loc-chip">🏠 Panel de refugio</span>' +
         '<h1 id="dashShelterTitle">' + esc(s.name) + '</h1>' +
-        '<p id="dashShelterSubtitle">' + esc(s.address) + ' · ' + distKm.toFixed(1) + ' km</p>' +
+        '<p id="dashShelterSubtitle">' + esc(s.address) + '</p>' +
         '<div class="summary info">✏️ Los cambios se guardan automáticamente</div>' +
       '</section>' +
       donationSectionHTML +
@@ -113,6 +113,7 @@ export function renderDashboard(app) {
             '<input type="text" id="dashAddressInput" value="' + esc(s.address) + '" placeholder="Calle y número">' +
           '</label>' +
         '</div>' +
+        '<button type="button" class="loc-btn" id="updateShelterLocationBtn">📍 Actualizar ubicación del refugio</button>' +
       '</div>' +
       '<div class="overall">' +
         '<span class="big-face" id="overallFace">' + st.face + '</span>' +
@@ -171,8 +172,29 @@ export function renderDashboard(app) {
       if (!await send('PATCH', '/api/my-shelter', { address: val })) return;
       s.address = val;
       s.lastUpdate = Date.now();
-      document.getElementById('dashShelterSubtitle').textContent = s.address + ' · ' + distanceToShelter(s).toFixed(1) + ' km';
+      document.getElementById('dashShelterSubtitle').textContent = s.address;
       toast('Dirección actualizada ✓');
+    });
+
+    // Actualiza la ubicación real del refugio; también sirve para cuentas antiguas.
+    document.getElementById('updateShelterLocationBtn').addEventListener('click', async function() {
+      var button = this;
+      button.disabled = true;
+      button.textContent = 'Obteniendo ubicación...';
+      try {
+        var coordinates = await getCurrentCoordinates();
+        await api('PATCH', '/api/my-shelter', coordinates);
+        s.lat = coordinates.latitude;
+        s.lng = coordinates.longitude;
+        s.locationVerified = true;
+        s.lastUpdate = Date.now();
+        toast('Ubicación del refugio actualizada ✓');
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = '📍 Actualizar ubicación del refugio';
+      }
     });
 
     // Alta de una necesidad propia del refugio

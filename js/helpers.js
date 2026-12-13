@@ -20,28 +20,17 @@ export function haversineKm(lat1, lng1, lat2, lng2) {
   }
 
 export function ensureShelterCoords(s) {
-    if (s && typeof s.lat === 'number' && typeof s.lng === 'number' && !isNaN(s.lat) && !isNaN(s.lng)) {
-      return { lat: s.lat, lng: s.lng };
-    }
-    var fb = FALLBACK_COORDS_BY_ID[s && s.id];
-    if (fb) {
-      s.lat = fb.lat;
-      s.lng = fb.lng;
-      return fb;
-    }
-    var offsetKm = typeof s.distance === 'number' && !isNaN(s.distance) ? s.distance : 1.0;
-    var degOffset = offsetKm / 111;
-    s.lat = FALLBACK_LOCATION.lat + degOffset;
-    s.lng = FALLBACK_LOCATION.lng;
-    return { lat: s.lat, lng: s.lng };
+    if (!s || !s.locationVerified) return null;
+    if (s.lat === null || s.lat === undefined || s.lng === null || s.lng === undefined) return null;
+    if (!Number.isFinite(Number(s.lat)) || !Number.isFinite(Number(s.lng))) return null;
+    return { lat: Number(s.lat), lng: Number(s.lng) };
   }
 
 export function distanceToShelter(s) {
-    if (locationState.source === 'fallback' && typeof s.distance === 'number' && !isNaN(s.distance)) {
-      return s.distance;
-    }
-    var c = ensureShelterCoords(s);
-    return haversineKm(locationState.coords.lat, locationState.coords.lng, c.lat, c.lng);
+    if (locationState.source !== 'gps') return null;
+    var coords = ensureShelterCoords(s);
+    if (!coords) return null;
+    return haversineKm(locationState.coords.lat, locationState.coords.lng, coords.lat, coords.lng);
   }
 
 export function useFallbackLocation(reasonMessage) {

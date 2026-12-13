@@ -43,7 +43,7 @@ export const locationState = {
   source: 'fallback', // 'gps' | 'fallback'
   coords: { lat: FALLBACK_LOCATION.lat, lng: FALLBACK_LOCATION.lng },
   loading: false,
-  note: 'Mostrando distancias estimadas de referencia. Puedes usar tu ubicación real si el navegador lo permite.'
+  note: 'Permite el acceso a tu ubicación para calcular la distancia real a cada refugio. La ubicación se utiliza en este dispositivo.'
 };
 
 export function defaultFoods() {

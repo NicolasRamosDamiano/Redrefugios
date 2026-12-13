@@ -172,6 +172,8 @@ async function boot() {
     toast(error.message);
   }
   render();
+  const loggedUser = currentUser();
+  if (loggedUser && loggedUser.type === 'user') requestBrowserLocation(app);
   setInterval(sync, 5000);
 }
 

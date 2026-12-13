@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS shelters (
   lat         DOUBLE       NOT NULL,
   lng         DOUBLE       NOT NULL,
   distance    DOUBLE       NOT NULL,
-  last_update BIGINT       NOT NULL
+  last_update BIGINT       NOT NULL,
+  location_verified TINYINT(1) NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS users (

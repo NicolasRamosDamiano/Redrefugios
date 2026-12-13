@@ -10,15 +10,23 @@ export function requestBrowserLocation(app) {
     if (locationState.loading) return;
 
     if (window.location && window.location.protocol === 'file:') {
-      useFallbackLocation('En modo file:// los navegadores suelen bloquear la geolocalización. Se mantiene la ubicación de referencia.');
-      toast('Modo file://: usando ubicación de referencia');
+      useFallbackLocation('Abre RedRefugios desde localhost o HTTPS para permitir la ubicación.');
+      toast('La ubicación necesita localhost o HTTPS');
+      if (view.name === 'list' || view.name === 'detail') render();
+      return;
+    }
+
+    var localHost = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+    if (window.isSecureContext === false && !localHost) {
+      useFallbackLocation('La ubicación necesita una conexión HTTPS.');
+      toast('Activa HTTPS para compartir tu ubicación');
       if (view.name === 'list' || view.name === 'detail') render();
       return;
     }
 
     if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-      useFallbackLocation('Este navegador no soporta geolocalización. Se mantiene la ubicación de referencia.');
-      toast('Geolocalización no disponible; usando referencia');
+      useFallbackLocation('Este navegador no permite obtener tu ubicación. Las distancias no están disponibles.');
+      toast('Geolocalización no disponible');
       if (view.name === 'list' || view.name === 'detail') render();
       return;
     }
@@ -35,21 +43,21 @@ export function requestBrowserLocation(app) {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude
         };
-        locationState.note = 'Ubicación GPS activa (' + pos.coords.latitude.toFixed(4) + ', ' + pos.coords.longitude.toFixed(4) + ').';
+        locationState.note = 'Ubicación activa. Las distancias se calculan desde tu posición actual.';
         toast('Ubicación actualizada ✓');
         if (view.name === 'list' || view.name === 'detail') render();
       },
       function(err) {
-        var msg = 'No se pudo obtener tu ubicación; se mantiene la ubicación de referencia.';
+        var msg = 'No se pudo obtener tu ubicación. Las distancias no están disponibles.';
         if (err && err.code === 1) {
-          msg = 'Permiso de ubicación denegado. Se mantiene la ubicación de referencia.';
+          msg = 'Permiso de ubicación denegado. Puedes activarlo desde los ajustes del navegador.';
         } else if (err && err.code === 2) {
-          msg = 'Posición no disponible en este momento. Se mantiene la ubicación de referencia.';
+          msg = 'Posición no disponible en este momento. Inténtalo nuevamente.';
         } else if (err && err.code === 3) {
-          msg = 'Tiempo de espera agotado al obtener ubicación. Se mantiene la ubicación de referencia.';
+          msg = 'Tiempo de espera agotado al obtener ubicación. Inténtalo nuevamente.';
         }
         useFallbackLocation(msg);
-        toast('Usando ubicación de referencia');
+        toast('Distancias no disponibles');
         if (view.name === 'list' || view.name === 'detail') render();
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
@@ -58,9 +66,17 @@ export function requestBrowserLocation(app) {
 
 export function renderList(app) {
   const { state, locationState } = app;
-    var sorted = state.shelters.slice().sort(function(a, b) {
-      return distanceToShelter(a) - distanceToShelter(b);
-    });
+    var sorted = state.shelters.slice();
+    if (locationState.source === 'gps') {
+      sorted.sort(function(a, b) {
+        var distanceA = distanceToShelter(a);
+        var distanceB = distanceToShelter(b);
+        if (distanceA === null && distanceB === null) return 0;
+        if (distanceA === null) return 1;
+        if (distanceB === null) return -1;
+        return distanceA - distanceB;
+      });
+    }
     var urgent = sorted.filter(function(s) { return overallPct(s) < 40; }).length;
     var summaryHTML = urgent > 0
       ? '<div class="summary">⚠️ ' + urgent + ' ' + (urgent === 1 ? 'refugio necesita' : 'refugios necesitan') + ' ayuda urgente</div>'
@@ -89,7 +105,7 @@ export function renderList(app) {
 
     var isGps = locationState.source === 'gps';
     var chipClass = isGps ? 'loc-chip' : 'loc-chip fallback';
-    var chipText = isGps ? '📍 Ubicación GPS activa' : '📍 Ubicación de referencia';
+    var chipText = isGps ? '📍 Ubicación GPS activa' : '📍 Ubicación sin activar';
     var btnLabel = locationState.loading
       ? 'Obteniendo ubicación...'
       : (isGps ? 'Actualizar ubicación' : 'Usar mi ubicación');
@@ -127,6 +143,9 @@ export function renderList(app) {
     var u = currentUser();
     var isOwner = u && u.type === 'shelter' && u.shelterId === s.id;
     var distKm = distanceToShelter(s);
+    var distanceLabel = distKm === null
+      ? (s.locationVerified ? 'Activa tu ubicación' : 'Ubicación pendiente')
+      : distKm.toFixed(1) + ' km';
 
     var top = Object.keys(s.foods).map(function(k) {
       var cap = s.foods[k].capacity;
@@ -149,7 +168,7 @@ export function renderList(app) {
       '<div class="card-top">' +
         '<div><h2>' + esc(s.name) + (isOwner ? '<span class="owner-tag">TUYO</span>' : '') + '</h2>' +
         '<p class="addr">' + esc(s.address) + '</p></div>' +
-        '<span class="distance">' + distKm.toFixed(1) + ' km</span>' +
+        '<span class="distance">' + distanceLabel + '</span>' +
       '</div>' +
       '<div class="card-status ' + st.cls + '">' +
         '<span class="big-face">' + st.face + '</span>' +
@@ -179,6 +198,9 @@ export function renderDetail(app, shelterId) {
     var p = overallPct(s);
     var st = statusOf(p);
     var distKm = distanceToShelter(s);
+    var distanceLabel = distKm === null
+      ? (s.locationVerified ? 'Activa tu ubicación para ver la distancia' : 'Ubicación del refugio pendiente')
+      : 'A ' + distKm.toFixed(1) + ' km';
 
     var foodRows = Object.keys(s.foods).map(function(k) {
       var f = s.foods[k];
@@ -213,7 +235,7 @@ export function renderDetail(app, shelterId) {
     document.getElementById('main').innerHTML =
       '<button class="back-btn" id="backBtn">← Volver</button>' +
       '<section class="detail-hero">' +
-        '<span class="loc-chip">📍 A ' + distKm.toFixed(1) + ' km</span>' +
+        '<span class="loc-chip' + (distKm === null ? ' fallback' : '') + '">📍 ' + distanceLabel + '</span>' +
         '<h1>' + esc(s.name) + '</h1>' +
         '<p class="addr">' + esc(s.address) + '</p>' +
         '<div class="updated">● Actualizado <span id="agoText">' + formatAgo(s.lastUpdate) + '</span></div>' +

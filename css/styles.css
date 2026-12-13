@@ -401,6 +401,22 @@ button {
   font-size: 11px;
 }
 
+.location-help {
+  margin-top: 9px;
+  padding: 10px 11px;
+  border: 1px solid #d5e2d8;
+  border-radius: 8px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.auth-submit:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
 /* Encabezado y ubicación */
 .hero {
   padding: 7px 0 17px;

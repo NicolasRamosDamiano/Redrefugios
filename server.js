@@ -20,7 +20,6 @@ const STANDARD = {
   frutas: ['Frutas', '🍎', 'kg'], pan: ['Pan', '🍞', 'kg']
 };
 const DEFAULT_CAPACITY = { carne: 50, vegetales: 40, leche: 30, granos: 60, agua: 100, conservas: 80, frutas: 25, pan: 20 };
-const BASE = { lat: -34.9011, lng: -56.1645 };
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 
 class ApiError extends Error {
@@ -88,6 +87,19 @@ app.post('/api/register', async (req, res) => {
   if (!name || !/^[^\s@]+@[^\s@]+$/.test(email)) fail(400, 'Completa nombre y email');
   if (password.length < 6) fail(400, 'La contraseña debe tener al menos 6 caracteres');
 
+  let latitude = null;
+  let longitude = null;
+  if (type === 'shelter') {
+    latitude = Number(req.body.latitude);
+    longitude = Number(req.body.longitude);
+    if (req.body.latitude === undefined || req.body.latitude === '' ||
+        req.body.longitude === undefined || req.body.longitude === '' ||
+        !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      fail(400, 'Necesitamos la ubicación real del refugio para crear la cuenta.');
+    }
+  }
+
   const hash = await bcrypt.hash(password, 10);
   const userId = newId('u');
   try {
@@ -95,11 +107,10 @@ app.post('/api/register', async (req, res) => {
       let shelterId = null;
       if (type === 'shelter') {
         shelterId = newId('s');
-        let distance = Number(req.body.distance);
-        if (!Number.isFinite(distance) || distance < 0) distance = 1;
-        await conn.query('INSERT INTO shelters VALUES (?, ?, ?, ?, ?, ?, ?)',
+        // Estas coordenadas se obtuvieron con permiso del navegador.
+        await conn.query('INSERT INTO shelters (id, name, address, lat, lng, distance, last_update, location_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [shelterId, name, text(req.body.address, 200) || 'Sin dirección',
-            BASE.lat + distance / 111, BASE.lng, distance, Date.now()]);
+            latitude, longitude, 0, Date.now(), 1]);
         for (const [key, capacity] of Object.entries(DEFAULT_CAPACITY)) {
           await conn.query('INSERT INTO foods (shelter_id, food_key, capacity) VALUES (?, ?, ?)',
             [shelterId, key, capacity]);
@@ -133,7 +144,7 @@ app.post('/api/logout', requireUser, async (req, res) => {
 app.get('/api/data', requireUser, async (req, res) => {
   const me = req.user;
   const shelters = await pool.query(
-    'SELECT id, name, address, lat, lng, distance, last_update FROM shelters ORDER BY id');
+    'SELECT id, name, address, lat, lng, distance, last_update, location_verified FROM shelters ORDER BY id');
   const foods = await pool.query('SELECT * FROM foods ORDER BY seq');
   // Cada persona ve sus solicitudes. De las ajenas solo las pendientes y sin datos del donante,
   // porque se necesitan para calcular cuánto queda disponible.
@@ -147,6 +158,7 @@ app.get('/api/data', requireUser, async (req, res) => {
     users: [me],
     shelters: shelters.map((s) => ({
       id: s.id, name: s.name, address: s.address, lat: s.lat, lng: s.lng, distance: s.distance,
+      locationVerified: Boolean(s.location_verified),
       lastUpdate: Number(s.last_update),
       foods: Object.fromEntries(foods.filter((f) => f.shelter_id === s.id).map((f) => [f.food_key, {
         current: f.current_qty, capacity: f.capacity, note: f.note,
@@ -179,6 +191,17 @@ app.patch('/api/my-shelter', asShelter, async (req, res) => {
     if (req.body.address !== undefined) {
       const address = text(req.body.address, 200) || fail(400, 'La dirección no puede estar vacía');
       await conn.query('UPDATE shelters SET address = ? WHERE id = ?', [address, shelterId]);
+    }
+    if (req.body.latitude !== undefined || req.body.longitude !== undefined) {
+      const latitude = Number(req.body.latitude);
+      const longitude = Number(req.body.longitude);
+      if (req.body.latitude === undefined || req.body.longitude === undefined ||
+          req.body.latitude === '' || req.body.longitude === '' ||
+          !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+          !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        fail(400, 'Las coordenadas de ubicación no son válidas');
+      }
+      await conn.query('UPDATE shelters SET lat = ?, lng = ?, location_verified = 1 WHERE id = ?', [latitude, longitude, shelterId]);
     }
     await touch(conn, shelterId);
   });
