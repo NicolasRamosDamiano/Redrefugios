@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS shelters (
   lng         DOUBLE       NOT NULL,
   distance    DOUBLE       NOT NULL,
   last_update BIGINT       NOT NULL,
+  image_key   VARCHAR(255) NULL,
   location_verified TINYINT(1) NOT NULL DEFAULT 0
 );
 

@@ -29,6 +29,10 @@ async function main() {
     if (!locationColumn.length) {
       await conn.query('ALTER TABLE shelters ADD COLUMN location_verified TINYINT(1) NOT NULL DEFAULT 0');
     }
+    const imageColumn = await conn.query("SHOW COLUMNS FROM shelters LIKE 'image_key'");
+    if (!imageColumn.length) {
+      await conn.query('ALTER TABLE shelters ADD COLUMN image_key VARCHAR(255) NULL AFTER last_update');
+    }
     // Los registros antiguos y de demostración no se consideran ubicaciones verificadas.
 
     const [{ total }] = await conn.query('SELECT COUNT(*) AS total FROM shelters');

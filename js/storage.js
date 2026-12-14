@@ -62,3 +62,26 @@ export async function refresh(canApply) {
   state.session = data.session;
   return true;
 }
+
+// Sube la foto del refugio como multipart/form-data (no establecer Content-Type manualmente).
+export async function uploadShelterImage(file) {
+  if (!file) throw new Error('Selecciona una imagen');
+  const headers = {};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  writes++;
+  let response;
+  try {
+    const form = new FormData();
+    form.append('image', file);
+    response = await fetch('/api/my-shelter/image', { method: 'POST', headers, body: form });
+  } catch (error) {
+    throw new Error('No hay conexión con el servidor');
+  }
+  const data = await response.json().catch(function() { return {}; });
+  if (!response.ok) {
+    const error = new Error(data.error || 'No se pudo subir la imagen');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}

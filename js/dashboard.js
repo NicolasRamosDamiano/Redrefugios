@@ -1,5 +1,5 @@
 // Panel del refugio: edición de datos, cantidades y capacidades.
-import { api, refresh } from './storage.js';
+import { api, refresh, uploadShelterImage } from './storage.js';
 import { getCurrentCoordinates } from './location.js';
 import {
   $, $$, esc, currentUser, getShelter, pctOf, overallPct, fillClass, statusOf,
@@ -99,6 +99,13 @@ export function renderDashboard(app) {
         '<div class="summary info">✏️ Los cambios se guardan automáticamente</div>' +
       '</section>' +
       donationSectionHTML +
+      '<section class="shelter-info-card" style="margin-top:16px;">' +
+        '<div class="shelter-info-header"><span class="shelter-info-title">📷 Foto del refugio</span></div>' +
+        '<p class="addr" style="margin:8px 0 12px;">Sube una imagen del lugar, del equipo o de sus fundadores. Máximo 5 MB.</p>' +
+        '<img id="shelterImagePreview" alt="Foto del refugio" src="' + (s.imageUrl ? esc(s.imageUrl) : '') + '" style="display:' + (s.imageUrl ? 'block' : 'none') + ';width:100%;max-width:360px;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:12px;">' +
+        '<input type="file" id="shelterImageInput" accept="image/jpeg,image/png,image/webp" style="display:block;margin:10px 0;">' +
+        '<button type="button" class="auth-submit" id="uploadShelterImageBtn">Subir foto</button>' +
+      '</section>' +
       '<div class="shelter-info-card">' +
         '<div class="shelter-info-header">' +
           '<span class="shelter-info-title">Datos del refugio</span>' +
@@ -139,6 +146,47 @@ export function renderDashboard(app) {
         '<button type="submit" class="auth-submit" style="margin-top:12px;">Agregar</button>' +
       '</form>' +
       '<button class="back-btn" id="previewBtn" style="width:100%; justify-content:center; margin-top:18px;">👁️ Ver mi refugio como donante</button>';
+
+    // Vista previa local de la imagen seleccionada.
+    var imageInput = document.getElementById('shelterImageInput');
+    var imagePreview = document.getElementById('shelterImagePreview');
+    var previewObjectUrl = null;
+    imageInput.addEventListener('change', function() {
+      var file = imageInput.files && imageInput.files[0];
+      if (!file) return;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        imageInput.value = '';
+        toast('Usa JPG, PNG o WebP de hasta 5 MB');
+        return;
+      }
+      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = URL.createObjectURL(file);
+      imagePreview.src = previewObjectUrl;
+      imagePreview.style.display = 'block';
+    });
+    document.getElementById('uploadShelterImageBtn').addEventListener('click', async function() {
+      var file = imageInput.files && imageInput.files[0];
+      if (!file) return toast('Selecciona una imagen primero');
+      var button = this;
+      button.disabled = true;
+      button.textContent = 'Subiendo...';
+      try {
+        var result = await uploadShelterImage(file);
+        s.imageUrl = result.imageUrl;
+        s.imageKey = result.imageKey;
+        imagePreview.src = result.imageUrl;
+        imagePreview.style.display = 'block';
+        imageInput.value = '';
+        toast('Foto del refugio actualizada ✓');
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Subir foto';
+        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+    });
 
     // Edición de nombre del refugio
     var nameInput = document.getElementById('dashNameInput');

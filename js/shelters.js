@@ -165,6 +165,7 @@ export function renderList(app) {
     }).join('');
 
     return '<article class="shelter-card" data-id="' + s.id + '">' +
+      (s.imageUrl ? '<img src="' + esc(s.imageUrl) + '" alt="Foto de ' + esc(s.name) + '" loading="lazy" style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:12px;">' : '') +
       '<div class="card-top">' +
         '<div><h2>' + esc(s.name) + (isOwner ? '<span class="owner-tag">TUYO</span>' : '') + '</h2>' +
         '<p class="addr">' + esc(s.address) + '</p></div>' +
@@ -235,6 +236,7 @@ export function renderDetail(app, shelterId) {
     document.getElementById('main').innerHTML =
       '<button class="back-btn" id="backBtn">← Volver</button>' +
       '<section class="detail-hero">' +
+        (s.imageUrl ? '<img src="' + esc(s.imageUrl) + '" alt="Foto de ' + esc(s.name) + '" style="display:block;width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin:12px 0;">' : '') +
         '<span class="loc-chip' + (distKm === null ? ' fallback' : '') + '">📍 ' + distanceLabel + '</span>' +
         '<h1>' + esc(s.name) + '</h1>' +
         '<p class="addr">' + esc(s.address) + '</p>' +
